@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+namespace ReturnGuard\Service\Product;
+
+use Doctrine\DBAL\Connection;
+use Psr\Log\LoggerInterface;
+use ReturnGuard\Config\ReturnGuardConfigService;
+use ReturnGuard\Service\RiskScoringService;
+
+class ProductScoringRunner
+{
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly LoggerInterface $logger,
+        private readonly ReturnGuardConfigService $configService,
+        private readonly RiskScoringService $riskScoringService,
+        private readonly ProductSnapshotWriter $snapshotWriter
+    ) {
+    }
+
+    public function run(): void
+    {
+        $products = $this->fetchProductsWithOrderHistory();
+        $minimumOrders = $this->configService->getMinimumOrdersForPatternAnalysis();
+
+        foreach ($products as $product) {
+            $productId = $product['product_id'];
+            $productVersionId = $product['product_version_id'];
+
+            if ($productId === null || $productVersionId === null) {
+                continue;
+            }
+
+            $productOrderHistory = $this->fetchProductOrderHistory($productId, $productVersionId);
+
+            if (count($productOrderHistory) < $minimumOrders) {
+                continue;
+            }
+
+            $signals = $this->buildProductSignals($productOrderHistory);
+            $score = $this->riskScoringService->calculateOrderRisk($signals);
+            $riskLevel = $this->riskScoringService->classify($score);
+
+            $signals['debug']['calculation'] = [
+                'score' => $score,
+                'risk_level' => $riskLevel,
+                'score_breakdown' => $this->buildScoreBreakdown($signals),
+            ];
+
+            $this->snapshotWriter->writeSnapshot($productId, $productVersionId, $score, $riskLevel, $signals);
+            $this->writeProductFlags($productId, $productVersionId, $score, $riskLevel, $signals);
+
+            $this->logger->info('ReturnGuard product score calculated.', [
+                'productId' => $productId,
+                'productVersionId' => $productVersionId,
+                'score' => $score,
+                'riskLevel' => $riskLevel,
+                'productReturnRate' => $signals['product_return_rate'],
+                'productCancelRate' => $signals['product_cancel_rate'],
+            ]);
+        }
+    }
+
+    /**
+     * @return array<int, array{product_id: string|null, product_version_id: string|null}>
+     */
+    private function fetchProductsWithOrderHistory(): array
+    {
+        $sql = <<<'SQL'
+            SELECT DISTINCT
+                LOWER(HEX(oli.product_id)) AS product_id,
+                LOWER(HEX(oli.product_version_id)) AS product_version_id
+            FROM `order_line_item` oli
+            WHERE oli.type = 'product'
+              AND oli.product_id IS NOT NULL
+              AND oli.product_version_id IS NOT NULL
+            ORDER BY oli.created_at DESC
+            LIMIT 500
+        SQL;
+
+        /** @var array<int, array{product_id: string|null, product_version_id: string|null}> $result */
+        $result = $this->connection->fetchAllAssociative($sql);
+
+        return $result;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchProductOrderHistory(string $productId, string $productVersionId): array
+    {
+        $sql = <<<'SQL'
+            SELECT
+                LOWER(HEX(o.id)) AS order_id,
+                oli.quantity,
+                oli.unit_price,
+                o.created_at,
+                CASE
+                    WHEN LOWER(order_state.technical_name) IN ('cancelled', 'canceled')
+                    THEN 1
+                    ELSE 0
+                END AS cancelled,
+                CASE
+                    WHEN MAX(
+                        CASE
+                            WHEN LOWER(delivery_state.technical_name) IN ('returned', 'returned_partially')
+                            THEN 1
+                            ELSE 0
+                        END
+                    ) = 1
+                    THEN 1
+                    ELSE 0
+                END AS returned
+            FROM `order_line_item` oli
+            INNER JOIN `order` o
+                ON o.id = oli.order_id
+            LEFT JOIN `state_machine_state` order_state
+                ON order_state.id = o.state_id
+            LEFT JOIN `order_delivery` od
+                ON od.order_id = o.id
+            LEFT JOIN `state_machine_state` delivery_state
+                ON delivery_state.id = od.state_id
+            WHERE oli.type = 'product'
+              AND oli.product_id = UNHEX(:productId)
+              AND oli.product_version_id = UNHEX(:productVersionId)
+            GROUP BY o.id, oli.quantity, oli.unit_price, o.created_at, order_state.technical_name
+            ORDER BY o.created_at DESC
+        SQL;
+
+        $rows = $this->connection->fetchAllAssociative($sql, [
+            'productId' => $productId,
+            'productVersionId' => $productVersionId,
+        ]);
+
+        return array_map(
+            static fn(array $row): array => [
+                'order_id' => $row['order_id'] ?? null,
+                'quantity' => isset($row['quantity']) ? (int) $row['quantity'] : 0,
+                'unit_price' => isset($row['unit_price']) ? (float) $row['unit_price'] : 0.0,
+                'created_at' => $row['created_at'] ?? null,
+                'cancelled' => (bool) ($row['cancelled'] ?? false),
+                'returned' => (bool) ($row['returned'] ?? false),
+            ],
+            $rows
+        );
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $productOrderHistory
+     * @return array<string, mixed>
+     */
+    private function buildProductSignals(array $productOrderHistory): array
+    {
+        $totalOrders = count($productOrderHistory);
+        $returnedOrders = $this->countReturnedOrders($productOrderHistory);
+        $cancelledOrders = $this->countCancelledOrders($productOrderHistory);
+
+        return [
+            'customer_return_rate' => 0.0,
+            'customer_cancel_rate' => 0.0,
+            'product_return_rate' => $totalOrders > 0 ? $returnedOrders / $totalOrders : 0.0,
+            'product_cancel_rate' => $totalOrders > 0 ? $cancelledOrders / $totalOrders : 0.0,
+            'category_return_rate' => 0.0,
+            'category_cancel_rate' => 0.0,
+            'high_discount_order' => false,
+            'multiple_sizes_same_order' => false,
+            'new_customer' => false,
+            'total_orders' => $totalOrders,
+            'returned_orders' => $returnedOrders,
+            'cancelled_orders' => $cancelledOrders,
+            'average_unit_price' => $this->calculateAverageUnitPrice($productOrderHistory),
+            'debug' => [
+                'entity_type' => 'product',
+                'thresholds' => [
+                    'minimum_orders' => $this->configService->getMinimumOrdersForPatternAnalysis(),
+                    'high_risk_threshold' => $this->configService->getHighRiskThreshold(),
+                    'medium_risk_threshold' => $this->configService->getMediumRiskThreshold(),
+                ],
+                'weights' => $this->getWeightDebugPayload(),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $orderHistory
+     */
+    private function countReturnedOrders(array $orderHistory): int
+    {
+        return count(array_filter(
+            $orderHistory,
+            static fn(array $order): bool => (bool) ($order['returned'] ?? false)
+        ));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $orderHistory
+     */
+    private function countCancelledOrders(array $orderHistory): int
+    {
+        return count(array_filter(
+            $orderHistory,
+            static fn(array $order): bool => (bool) ($order['cancelled'] ?? false)
+        ));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private function calculateAverageUnitPrice(array $rows): float
+    {
+        if ($rows === []) {
+            return 0.0;
+        }
+
+        $sum = array_sum(array_map(
+            static fn(array $row): float => (float) ($row['unit_price'] ?? 0.0),
+            $rows
+        ));
+
+        return round($sum / count($rows), 2);
+    }
+
+    /**
+     * @return array<string, float>
+     */
+    private function getWeightDebugPayload(): array
+    {
+        return [
+            'customer_return_rate_weight' => $this->configService->getCustomerReturnRateWeight(),
+            'customer_cancel_rate_weight' => $this->configService->getCustomerCancelRateWeight(),
+            'product_return_rate_weight' => $this->configService->getProductReturnRateWeight(),
+            'product_cancel_rate_weight' => $this->configService->getProductCancelRateWeight(),
+            'category_return_rate_weight' => $this->configService->getCategoryReturnRateWeight(),
+            'category_cancel_rate_weight' => $this->configService->getCategoryCancelRateWeight(),
+            'high_discount_order_weight' => $this->configService->getHighDiscountOrderWeight(),
+            'multiple_sizes_same_order_weight' => $this->configService->getMultipleSizesSameOrderWeight(),
+            'new_customer_weight' => $this->configService->getNewCustomerWeight(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $signals
+     * @return array<string, float>
+     */
+    private function buildScoreBreakdown(array $signals): array
+    {
+        return [
+            'customer_return_rate' => round(((float) ($signals['customer_return_rate'] ?? 0.0)) * $this->configService->getCustomerReturnRateWeight(), 4),
+            'customer_cancel_rate' => round(((float) ($signals['customer_cancel_rate'] ?? 0.0)) * $this->configService->getCustomerCancelRateWeight(), 4),
+            'product_return_rate' => round(((float) ($signals['product_return_rate'] ?? 0.0)) * $this->configService->getProductReturnRateWeight(), 4),
+            'product_cancel_rate' => round(((float) ($signals['product_cancel_rate'] ?? 0.0)) * $this->configService->getProductCancelRateWeight(), 4),
+            'category_return_rate' => round(((float) ($signals['category_return_rate'] ?? 0.0)) * $this->configService->getCategoryReturnRateWeight(), 4),
+            'category_cancel_rate' => round(((float) ($signals['category_cancel_rate'] ?? 0.0)) * $this->configService->getCategoryCancelRateWeight(), 4),
+            'high_discount_order' => ((bool) ($signals['high_discount_order'] ?? false)) ? $this->configService->getHighDiscountOrderWeight() : 0.0,
+            'multiple_sizes_same_order' => ((bool) ($signals['multiple_sizes_same_order'] ?? false)) ? $this->configService->getMultipleSizesSameOrderWeight() : 0.0,
+            'new_customer' => ((bool) ($signals['new_customer'] ?? false)) ? $this->configService->getNewCustomerWeight() : 0.0,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $signals
+     */
+    private function writeProductFlags(
+        string $productId,
+        string $productVersionId,
+        float $score,
+        string $riskLevel,
+        array $signals
+    ): void {
+        if (($signals['product_return_rate'] ?? 0.0) >= $this->configService->getProductReturnRateFlagThreshold()) {
+            $this->snapshotWriter->upsertFlag(
+                $productId,
+                $productVersionId,
+                'high_return_product',
+                true,
+                $score,
+                'Product has a high return rate.',
+                ['product_return_rate' => $signals['product_return_rate'], 'signals' => $signals]
+            );
+        }
+
+        if (($signals['product_cancel_rate'] ?? 0.0) >= $this->configService->getProductCancelRateFlagThreshold()) {
+            $this->snapshotWriter->upsertFlag(
+                $productId,
+                $productVersionId,
+                'high_cancel_product',
+                true,
+                $score,
+                'Product has a high cancel rate.',
+                ['product_cancel_rate' => $signals['product_cancel_rate'], 'signals' => $signals]
+            );
+        }
+
+        if ($riskLevel === 'high') {
+            $this->snapshotWriter->upsertFlag(
+                $productId,
+                $productVersionId,
+                'high_risk_product',
+                true,
+                $score,
+                'Product is classified as high risk.',
+                ['risk_level' => $riskLevel, 'signals' => $signals]
+            );
+        }
+    }
+}

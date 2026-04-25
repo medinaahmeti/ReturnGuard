@@ -1,0 +1,56 @@
+{
+    "return-guard": {
+        "general": {
+            "mainMenuItemGeneral": "ReturnGuard",
+            "descriptionTextModule": "Verwaltung von Retouren- und Stornorisiken"
+        },
+        "nav": {
+            "dashboard": "Dashboard",
+            "customers": "Kunden",
+            "products": "Produkte",
+            "categories": "Kategorien"
+        },
+        "common": {
+            "refresh": "Aktualisieren",
+            "score": "Score",
+            "flagType": "Flag",
+            "reason": "Grund",
+            "createdAt": "Erstellt am"
+        },
+        "customers": {
+            "title": "Risikokunden",
+            "emptyState": "Keine Kunden-Flags gefunden.",
+            "customerEmail": "Kunden-E-Mail",
+            "customerId": "Kunden-ID"
+        },
+        "products": {
+            "title": "Risikoprodukte",
+            "emptyState": "Keine Produkt-Flags gefunden.",
+            "productName": "Produkt",
+            "productId": "Produkt-ID"
+        },
+        "categories": {
+            "title": "Risikokategorien",
+            "emptyState": "Keine Kategorie-Flags gefunden.",
+            "categoryName": "Kategorie",
+            "categoryId": "Kategorie-ID"
+        },
+        "dashboard": {
+            "overviewTitle": "Übersicht",
+            "highRiskCustomers": "Kunden mit hohem Risiko",
+            "highRiskProducts": "Produkte mit hohem Risiko",
+            "highRiskCategories": "Kategorien mit hohem Risiko",
+            "latestSnapshotCount": "Neueste Snapshots",
+            "customerFlagsTitle": "Kunden-Flags",
+            "productFlagsTitle": "Produkt-Flags",
+            "categoryFlagsTitle": "Kategorie-Flags",
+            "customerEmail": "Kunden-E-Mail",
+            "productName": "Produkt",
+            "categoryName": "Kategorie",
+            "flagType": "Flag",
+            "score": "Score",
+            "reason": "Grund",
+            "refresh": "Aktualisieren"
+        }
+    }
+}

@@ -1,0 +1,21 @@
+.return-guard-customers {
+    .return-guard-tabs {
+        margin-block-end: 1.5rem;
+    }
+
+    .return-guard-customers__card {
+        .sw-card__content {
+            padding: 0;
+        }
+    }
+
+    .return-guard-customers__listing {
+        .sw-data-grid {
+            border: 0;
+        }
+
+        .sw-data-grid__wrapper {
+            border: 0;
+        }
+    }
+}

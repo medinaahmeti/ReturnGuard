@@ -1,0 +1,27 @@
+{
+    "name": "return-guard/return-guard",
+    "description": "return-guard/return-guard",
+    "type": "shopware-platform-plugin",
+    "version": "1.0.0",
+    "license": "MIT",
+    "require": {
+        "shopware/core": "~6.7.0"
+    },
+    "extra": {
+        "shopware-plugin-class": "ReturnGuard\\ReturnGuard",
+        "label": {
+            "de-DE": "ReturnGuard plugin",
+            "en-GB": "ReturnGuard plugin"
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "ReturnGuard\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ReturnGuard\\Tests\\": "tests/"
+        }
+    }
+}

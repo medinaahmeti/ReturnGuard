@@ -1,0 +1,11 @@
+{
+  "main.js": {
+    "file": "assets/return-guard-XWi7rPYv.js",
+    "name": "return-guard",
+    "src": "main.js",
+    "isEntry": true,
+    "css": [
+      "assets/return-guard-CLXzRBXr.css"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{% block return_guard_categories %}
+    <sw-page class="return-guard-categories">
+        <template #smart-bar-header>
+            <h2>{{ $tc('return-guard.categories.title') }}</h2>
+        </template>
+
+        <template #smart-bar-actions>
+            <sw-button-process :is-loading="isLoading" variant="primary" @click="load">
+                {{ $tc('return-guard.common.refresh') }}
+            </sw-button-process>
+        </template>
+
+        <template #content>
+            <sw-tabs class="return-guard-tabs" position-identifier="return-guard-tabs">
+                <sw-tabs-item :route="{ name: 'return.guard.dashboard' }">
+                    {{ $tc('return-guard.nav.dashboard') }}
+                </sw-tabs-item>
+
+                <sw-tabs-item :route="{ name: 'return.guard.customers' }">
+                    {{ $tc('return-guard.nav.customers') }}
+                </sw-tabs-item>
+
+                <sw-tabs-item :route="{ name: 'return.guard.products' }">
+                    {{ $tc('return-guard.nav.products') }}
+                </sw-tabs-item>
+
+                <sw-tabs-item :route="{ name: 'return.guard.categories' }">
+                    {{ $tc('return-guard.nav.categories') }}
+                </sw-tabs-item>
+            </sw-tabs>
+
+
+            <sw-card-view>
+                <sw-card class="return-guard-categories__card" :title="$tc('return-guard.categories.title')" position-identifier="return-guard-categories-grid" :is-loading="isLoading">
+                    <sw-entity-listing v-if="items" class="return-guard-categories__listing" :items="items" :repository="repository" :columns="columns" :show-selection="true" :allow-inline-edit="false" :show-actions="true" :full-page="false" :page="page" :limit="limit" :total="total" :sort-by="sortBy" :sort-direction="sortDirection" @page-change="onPageChange" @limit-change="onLimitChange" @column-sort="onSortColumn" @selection-change="onSelectionChange">
+                        <template #actions="{ item }">
+                            <sw-context-menu-item variant="danger" @click="onDelete(item)">
+                                Delete
+                            </sw-context-menu-item>
+                        </template>
+                    </sw-entity-listing>
+                </sw-card>
+            </sw-card-view>
+        </template>
+    </sw-page>
+{% endblock %}

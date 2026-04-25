@@ -1,0 +1,56 @@
+{
+    "return-guard": {
+        "general": {
+            "mainMenuItemGeneral": "ReturnGuard",
+            "descriptionTextModule": "Return and cancellation risk management"
+        },
+        "nav": {
+            "dashboard": "Dashboard",
+            "customers": "Customers",
+            "products": "Products",
+            "categories": "Categories"
+        },
+        "common": {
+            "refresh": "Refresh",
+            "score": "Score",
+            "flagType": "Flag",
+            "reason": "Reason",
+            "createdAt": "Created at"
+        },
+        "customers": {
+            "title": "Risky customers",
+            "emptyState": "No customer flags found.",
+            "customerEmail": "Customer email",
+            "customerId": "Customer ID"
+        },
+        "products": {
+            "title": "Risky products",
+            "emptyState": "No product flags found.",
+            "productName": "Product",
+            "productId": "Product ID"
+        },
+        "categories": {
+            "title": "Risky categories",
+            "emptyState": "No category flags found.",
+            "categoryName": "Category",
+            "categoryId": "Category ID"
+        },
+        "dashboard": {
+            "overviewTitle": "Overview",
+            "highRiskCustomers": "High-risk customers",
+            "highRiskProducts": "High-risk products",
+            "highRiskCategories": "High-risk categories",
+            "latestSnapshotCount": "Latest snapshots",
+            "customerFlagsTitle": "Customer flags",
+            "productFlagsTitle": "Product flags",
+            "categoryFlagsTitle": "Category flags",
+            "customerEmail": "Customer email",
+            "productName": "Product",
+            "categoryName": "Category",
+            "flagType": "Flag",
+            "score": "Score",
+            "reason": "Reason",
+            "refresh": "Refresh"
+        }
+    }
+}

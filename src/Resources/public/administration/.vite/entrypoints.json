@@ -1,0 +1,25 @@
+{
+  "base": "/bundles/returnguard/administration/",
+  "entryPoints": {
+    "return-guard": {
+      "css": [
+        "/bundles/returnguard/administration/assets/return-guard-CLXzRBXr.css"
+      ],
+      "dynamic": [],
+      "js": [
+        "/bundles/returnguard/administration/assets/return-guard-XWi7rPYv.js"
+      ],
+      "legacy": false,
+      "preload": []
+    }
+  },
+  "legacy": false,
+  "metadatas": {},
+  "version": [
+    "7.1.0",
+    7,
+    1,
+    0
+  ],
+  "viteServer": null
+}

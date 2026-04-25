@@ -1,0 +1,14 @@
+.return-guard-dashboard {
+    .return-guard-dashboard__overview-card,
+    .return-guard-dashboard__grid-card {
+        .sw-card__content {
+            padding: 1.5rem;
+        }
+    }
+
+    .return-guard-dashboard__overview-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1.5rem;
+    }
+}

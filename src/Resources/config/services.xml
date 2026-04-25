@@ -1,0 +1,94 @@
+<?xml version="1.0" ?>
+<container xmlns="http://symfony.com/schema/dic/services"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:schemaLocation="http://symfony.com/schema/dic/services http://symfony.com/schema/dic/services/services-1.0.xsd">
+
+    <services>
+        <defaults autowire="true" autoconfigure="true" public="false" />
+
+        <service id="ReturnGuard\Core\Content\RiskSnapshot\RiskSnapshotDefinition">
+            <tag name="shopware.entity.definition" entity="return_guard_risk_snapshot" />
+        </service>
+
+        <service id="ReturnGuard\Core\Content\CustomerFlag\CustomerFlagDefinition">
+            <tag name="shopware.entity.definition" entity="return_guard_customer_flag" />
+        </service>
+
+        <service id="ReturnGuard\Core\Content\ProductFlag\ProductFlagDefinition">
+            <tag name="shopware.entity.definition" entity="return_guard_product_flag" />
+        </service>
+
+        <service id="ReturnGuard\Core\Content\CategoryFlag\CategoryFlagDefinition">
+            <tag name="shopware.entity.definition" entity="return_guard_category_flag" />
+        </service>
+
+        <service id="ReturnGuard\Config\ReturnGuardConfigService" />
+
+        <service id="ReturnGuard\Controller\Admin\ReturnGuardDashboardController" public="true">
+            <argument type="service" id="ReturnGuard\Service\Shared\ReturnGuardDashboardReader" />
+            <argument type="service" id="ReturnGuard\Config\ReturnGuardConfigService" />
+            <call method="setContainer">
+                <argument type="service" id="service_container" />
+            </call>
+        </service>
+
+        <service id="ReturnGuard\Service\OrderPatternAnalyzer" />
+        <service id="ReturnGuard\Service\RiskScoringService" />
+        <service id="ReturnGuard\Service\ReturnGuardScoringRunner" />
+
+        <service id="ReturnGuard\Service\Shared\ReturnGuardSnapshotCleanupService">
+            <argument type="service" id="return_guard_risk_snapshot.repository" />
+        </service>
+
+        <service id="ReturnGuard\Service\Shared\ReturnGuardDashboardReader">
+            <argument type="service" id="return_guard_risk_snapshot.repository" />
+            <argument type="service" id="return_guard_customer_flag.repository" />
+            <argument type="service" id="return_guard_product_flag.repository" />
+            <argument type="service" id="return_guard_category_flag.repository" />
+        </service>
+
+        <service id="ReturnGuard\Service\Customer\CustomerFlagReader">
+            <argument type="service" id="return_guard_customer_flag.repository" />
+        </service>
+
+        <service id="ReturnGuard\Service\Product\ProductFlagReader">
+            <argument type="service" id="return_guard_product_flag.repository" />
+        </service>
+
+        <service id="ReturnGuard\Service\Category\CategoryFlagReader">
+            <argument type="service" id="return_guard_category_flag.repository" />
+        </service>
+
+        <service id="ReturnGuard\Service\Customer\CustomerSnapshotWriter">
+            <argument type="service" id="return_guard_risk_snapshot.repository" />
+            <argument type="service" id="return_guard_customer_flag.repository" />
+            <argument type="service" id="ReturnGuard\Service\Customer\CustomerFlagReader" />
+        </service>
+
+        <service id="ReturnGuard\Service\Product\ProductSnapshotWriter">
+            <argument type="service" id="return_guard_risk_snapshot.repository" />
+            <argument type="service" id="return_guard_product_flag.repository" />
+            <argument type="service" id="ReturnGuard\Service\Product\ProductFlagReader" />
+        </service>
+
+        <service id="ReturnGuard\Service\Category\CategorySnapshotWriter">
+            <argument type="service" id="return_guard_risk_snapshot.repository" />
+            <argument type="service" id="return_guard_category_flag.repository" />
+            <argument type="service" id="ReturnGuard\Service\Category\CategoryFlagReader" />
+        </service>
+
+        <service id="ReturnGuard\Service\Customer\CustomerScoringRunner" />
+        <service id="ReturnGuard\Service\Product\ProductScoringRunner" />
+        <service id="ReturnGuard\Service\Category\CategoryScoringRunner" />
+
+        <service id="ReturnGuard\ScheduledTask\ReturnGuardScoringTask">
+            <tag name="shopware.scheduled.task" />
+        </service>
+
+        <service id="ReturnGuard\ScheduledTask\ReturnGuardScoringTaskHandler">
+            <argument type="service" id="scheduled_task.repository" />
+            <argument type="service" id="logger" />
+            <tag name="messenger.message_handler" />
+        </service>
+    </services>
+</container>
